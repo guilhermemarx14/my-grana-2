@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${titulo} + ' - My Grana'">Mês - My Grana</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 1100px; color: #222; padding: 0 1rem; }
+        a.voltar { color: #2563eb; text-decoration: none; }
+        a.voltar:hover { text-decoration: underline; }
+        .topo { margin: 1rem 0 1.5rem; }
+        .topo h1 { margin: 0 0 1rem; }
+        .resumo { display: flex; gap: 1rem; flex-wrap: wrap; }
+        .card { flex: 1; min-width: 180px; padding: 1rem; border-radius: 8px; background: #f3f4f6; }
+        .card span { display: block; font-size: .85rem; color: #555; }
+        .card strong { font-size: 1.4rem; }
+        .positivo { color: #047857; }
+        .negativo { color: #b91c1c; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: .6rem .8rem; text-align: left; border-bottom: 1px solid #e5e7eb; }
+        th { background: #f9fafb; font-size: .85rem; text-transform: uppercase; color: #555; }
+        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+        .badge { padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; }
+        .pago { background: #d1fae5; color: #065f46; }
+        .pendente { background: #fef3c7; color: #92400e; }
+        .atrasada { background: #fee2e2; color: #991b1b; }
+        .sem { color: #888; }
+        button { cursor: pointer; padding: .4rem .7rem; border: 1px solid #d1d5db; border-radius: 6px; background: white; }
+        .editar { color: #2563eb; margin-bottom: .3rem; }
+        dialog { border: none; border-radius: 10px; padding: 0; width: min(440px, 92vw); }
+        dialog::backdrop { background: rgba(0, 0, 0, .4); }
+        dialog form { padding: 1.5rem; display: grid; gap: 1rem; }
+        dialog h2 { margin: 0; }
+        .campo { display: grid; gap: .3rem; min-width: 0; }
+        .campo input, .campo select { font: inherit; padding: .5rem; min-width: 0; border: 1px solid #d1d5db; border-radius: 6px; }
+        .acoes { display: flex; justify-content: flex-end; gap: .5rem; }
+        .acoes button[type=submit] { background: #2563eb; color: white; }
+        .grafico { display: flex; align-items: center; flex-wrap: wrap; gap: 2rem; margin: 1.5rem 0; }
+        .pizza { width: min(100%, 320px); aspect-ratio: 1; border-radius: 50%; margin: auto; cursor: pointer; }
+        .legenda { flex: 1 1 340px; display: grid; gap: .4rem; }
+        .fatia { display: grid; grid-template-columns: 1rem 1fr auto auto; align-items: center; gap: .7rem; text-align: left; font: inherit; padding: .8rem; }
+        .fatia::before { content: ''; background: var(--cor); width: .9rem; height: .9rem; border-radius: 50%; }
+        .fatia span { overflow-wrap: anywhere; }
+        .fatia small { color: #555; min-width: 4em; text-align: right; }
+        button[data-grupo]:hover, button[aria-pressed=true] { background: #eff6ff; border-color: #2563eb; }
+        #detalhes { overflow-x: auto; }
+    </style>
+</head>
+<body>
+<a class="voltar" th:href="@{/}">&larr; Voltar</a>
+
+<div class="topo">
+    <h1 th:text="${titulo}">Novembro de 2026</h1>
+    <div class="resumo">
+        <div class="card"><span>Receitas</span>
+            <strong class="positivo" th:text="'R$ ' + ${#numbers.formatDecimal(totalReceitas, 1, 'POINT', 2, 'COMMA')}">R$ 0,00</strong></div>
+        <div class="card"><span>Despesas</span>
+            <strong class="negativo" th:text="'-R$ ' + ${#numbers.formatDecimal(totalDespesas, 1, 'POINT', 2, 'COMMA')}">-R$ 0,00</strong></div>
+        <div class="card"><span>Saldo previsto</span>
+            <strong th:classappend="${saldo.signum() < 0} ? 'negativo' : 'positivo'"
+                    th:text="(${saldo.signum() < 0} ? '-' : '') + 'R$ ' + ${#numbers.formatDecimal(saldo.abs(), 1, 'POINT', 2, 'COMMA')}">R$ 0,00</strong></div>
+    </div>
+</div>
+
+<h2>Despesas por categoria</h2>
+<p th:if="${fatias.isEmpty()}">Nenhuma despesa neste mês.</p>
+<div th:unless="${fatias.isEmpty()}">
+    <p>Selecione uma fatia ou categoria para ver as transações, incluindo pendentes e atrasadas.</p>
+    <div class="grafico">
+        <div class="pizza" aria-hidden="true"></div>
+        <div class="legenda">
+            <button type="button" class="fatia" th:each="f : ${fatias}" th:data-grupo="${f.grupo}"
+                    th:data-valor="${f.valor.toPlainString()}" aria-controls="detalhes" aria-pressed="false">
+                <span th:text="${f.nome}"></span>
+                <strong th:text="'R$ ' + ${#numbers.formatDecimal(f.valor, 1, 'POINT', 2, 'COMMA')}"></strong>
+                <small th:text="${#numbers.formatDecimal(f.percentual, 1, 1, 'COMMA')} + '%'"></small>
+            </button>
+        </div>
+    </div>
+</div>
+<button type="button" th:if="${totalReceitas.signum() > 0}" data-grupo="receitas"
+        aria-controls="detalhes" aria-pressed="false">Ver <span>Receitas</span></button>
+<section id="detalhes" hidden>
+<h2 tabindex="-1"></h2>
+<table>
+    <thead>
+    <tr>
+        <th>#</th>
+        <th>Categoria</th>
+        <th>Descrição</th>
+        <th class="num">Valor</th>
+        <th>Parcela</th>
+        <th>Adicionada em</th>
+        <th>Data limite</th>
+        <th>Status</th>
+        <th>Ações</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="t : ${transactions}" th:data-grupo="${t.grupoMensal()}">
+        <td th:text="${t.id}">1</td>
+        <td>
+            <span th:if="${t.categoria != null}" th:text="${t.categoria}">Moradia</span>
+            <span class="sem" th:if="${t.categoria == null}">Sem categoria</span>
+        </td>
+        <td th:text="${t.descricao}">Descrição</td>
+        <td class="num" th:classappend="${t.isReceita()} ? 'positivo' : 'negativo'"
+            th:text="(${t.isReceita()} ? '' : '-') + 'R$ ' + ${#numbers.formatDecimal(t.valor, 1, 'POINT', 2, 'COMMA')}">R$ 0,00</td>
+        <td th:text="${t.parcela} + '/' + ${t.numeroTotalParcelas}">1/1</td>
+        <td th:text="${#temporals.format(t.dataAdicionada, 'dd/MM/yyyy')}">01/01/2026</td>
+        <td th:text="${t.dataLimite != null} ? ${#temporals.format(t.dataLimite, 'dd/MM/yyyy')} : '-'">-</td>
+        <td>
+            <span class="badge pago" th:if="${t.pago}" th:text="${t.isReceita()} ? 'Recebido' : 'Pago'">Pago</span>
+            <span class="badge atrasada" th:if="${t.isAtrasada(hoje)}">Atrasada</span>
+            <span class="badge pendente" th:if="${!t.pago and !t.isAtrasada(hoje)}">Pendente</span>
+        </td>
+        <td>
+            <span class="sem" th:if="${t.ajusteAutomatico}">Automático</span>
+            <button th:unless="${t.ajusteAutomatico}" type="button" class="editar" aria-haspopup="dialog"
+                    th:data-url="@{/transactions/{id}/editar(id=${t.id})}"
+                    th:data-descricao="${t.descricao}" th:data-categoria="${t.idCategory}"
+                    th:data-valor="${t.valor.toPlainString()}" th:data-adicionada="${t.dataAdicionada}"
+                    th:data-limite="${t.dataLimite}" th:data-pago="${t.pago}">Editar</button>
+            <form th:if="${!t.pago}" method="post" th:action="@{/transactions/{id}/pagar(id=${t.id})}">
+                <button type="submit" th:text="${t.isReceita()} ? 'Marcar como recebido' : 'Marcar como pago'">Marcar como pago</button>
+            </form>
+        </td>
+    </tr>
+    </tbody>
+</table>
+</section>
+<dialog id="modal-editar" aria-labelledby="titulo-editar">
+    <form method="post">
+        <h2 id="titulo-editar">Editar transação</h2>
+        <label class="campo">Descrição
+            <input type="text" name="descricao" required maxlength="120" pattern=".*\S.*" autofocus>
+        </label>
+        <label class="campo">Categoria
+            <select name="idCategory" required>
+                <option value="" disabled>Selecione uma categoria</option>
+                <option th:each="c : ${categorias}" th:value="${c.id}"
+                        th:text="${c.nome} + (${c.tipo.name() == 'RECEITA'} ? ' (Receita)' : ' (Despesa)')"></option>
+            </select>
+        </label>
+        <label class="campo">Valor da parcela (R$)
+            <input type="number" name="valor" min="0.01" step="0.01" required>
+        </label>
+        <label class="campo">Adicionada em
+            <input type="date" name="dataAdicionada" required>
+        </label>
+        <label class="campo">Data limite
+            <input type="date" name="dataLimite">
+        </label>
+        <label><input type="checkbox" name="pago" value="true"> Já foi pago / recebido</label>
+        <div class="acoes">
+            <button type="button" id="cancelar-edicao">Cancelar</button>
+            <button type="submit">Salvar alterações</button>
+        </div>
+    </form>
+</dialog>
+<script>
+    const detalhes = document.getElementById('detalhes');
+    const filtros = document.querySelectorAll('button[data-grupo]');
+    filtros.forEach(botao => botao.addEventListener('click', () => {
+        filtros.forEach(filtro => filtro.setAttribute('aria-pressed', filtro === botao));
+        detalhes.querySelectorAll('tbody tr').forEach(linha => {
+            linha.hidden = linha.dataset.grupo !== botao.dataset.grupo;
+        });
+        const titulo = detalhes.querySelector('h2');
+        titulo.textContent = 'Transações: ' + botao.querySelector('span').textContent;
+        detalhes.hidden = false;
+        titulo.focus();
+    }));
+
+    const pizza = document.querySelector('.pizza');
+    if (pizza) {
+        const fatias = Array.from(document.querySelectorAll('.fatia'));
+        const total = fatias.reduce((soma, item) => soma + Number(item.dataset.valor), 0);
+        let acumulado = 0;
+        const limites = [];
+        const cores = fatias.map((item, indice) => {
+            const cor = `hsl(${(215 + indice * 137.5) % 360} 68% 46%)`;
+            item.style.setProperty('--cor', cor);
+            const inicio = acumulado / total;
+            acumulado += Number(item.dataset.valor);
+            const fim = acumulado / total;
+            limites.push(fim);
+            return `${cor} ${inicio}turn ${fim}turn`;
+        });
+        pizza.style.background = fatias.length === 1 ? fatias[0].style.getPropertyValue('--cor')
+                : `conic-gradient(${cores.join(',')})`;
+        pizza.addEventListener('click', evento => {
+            const raio = pizza.getBoundingClientRect().width / 2;
+            // O gradiente começa no topo e avança no sentido horário.
+            const angulo = Math.atan2(evento.offsetX - raio, raio - evento.offsetY);
+            const volta = (angulo / (2 * Math.PI) + 1) % 1;
+            fatias[limites.findIndex(fim => volta < fim)].click();
+        });
+    }
+
+    const modal = document.getElementById('modal-editar');
+    const form = modal.querySelector('form');
+    const campos = form.elements;
+    document.querySelectorAll('.editar').forEach(botao => {
+        botao.addEventListener('click', () => {
+            const dados = botao.dataset;
+            form.action = dados.url;
+            campos.descricao.value = dados.descricao;
+            campos.idCategory.value = dados.categoria || '';
+            campos.valor.value = dados.valor;
+            campos.dataAdicionada.value = dados.adicionada;
+            campos.dataLimite.min = dados.adicionada;
+            campos.dataLimite.value = dados.limite || '';
+            campos.pago.checked = dados.pago === 'true';
+            modal.showModal();
+        });
+    });
+    campos.dataAdicionada.addEventListener('input', () => {
+        campos.dataLimite.min = campos.dataAdicionada.value;
+    });
+    document.getElementById('cancelar-edicao').addEventListener('click', () => modal.close());
+</script>
+</body>
+</html>

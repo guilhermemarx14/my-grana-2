@@ -1,0 +1,1 @@
+ALTER TABLE "transaction" ADD COLUMN descricao TEXT NOT NULL DEFAULT '';
